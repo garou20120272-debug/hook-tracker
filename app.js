@@ -148,7 +148,24 @@ function updateCharCount() {
 }
 
 function extractTokens(item) {
-  const combined = `${item.text}\n${item.body}\n${item.cta}`; const matches = combined.match(/\[[^\]]+\]/g) \vert{}\vert{} []; return [...new Set(matches)]; }  function applyTokens(text, values) { let out = text; Object.entries(values).forEach(([token, val]) => { if (val && val.trim()) out = out.split(token).join(val.trim()); }); return out; }  function buildAiPrompt(item, tokenValues, kind = "Image", version = "v1") { const hook = applyTokens(item.text, tokenValues); const pack = kind === "Video" ? PROMPT_VERSIONS.video : PROMPT_VERSIONS.image; const fn = pack[version] \vert{}\vert{} pack.v1; const extra = item.body ? ` Context: ${applyTokens(item.body, tokenValues)}.` : "";
+  const combined = `${item.text}\n${item.body}\n${item.cta}`;
+  const matches = combined.match(/\[[^\]]+\]/g) || [];
+  return [...new Set(matches)];
+}
+
+function applyTokens(text, values) {
+  let out = text;
+  Object.entries(values).forEach(([token, val]) => {
+    if (val && val.trim()) out = out.split(token).join(val.trim());
+  });
+  return out;
+}
+
+function buildAiPrompt(item, tokenValues, kind = "Image", version = "v1") {
+  const hook = applyTokens(item.text, tokenValues);
+  const pack = kind === "Video" ? PROMPT_VERSIONS.video : PROMPT_VERSIONS.image;
+  const fn = pack[version] || pack.v1;
+  const extra = item.body ? ` Context: ${applyTokens(item.body, tokenValues)}.` : "";
   return `${fn(item, hook)}${extra}`.trim();
 }
 
@@ -173,14 +190,57 @@ function createAiLauncher(item, tokenValues) {
   AI_TARGETS.forEach((t) => {
     const opt = document.createElement("option");
     opt.value = t.url;
-    opt.textContent = `${t.label} (${t.kind})`; targetSel.appendChild(opt); });  const copyPromptBtn = document.createElement("button"); copyPromptBtn.type = "button"; copyPromptBtn.className = "btn-action btn-copy"; copyPromptBtn.textContent = "Copy Prompt";  const openBtn = document.createElement("button"); openBtn.type = "button"; openBtn.className = "btn-action btn-copy-script"; openBtn.textContent = "Open AI (My Account)";  const hint = document.createElement("div"); hint.className = "hook-note";  const refreshHint = () => { const prompt = buildAiPrompt(item, tokenValues, kindSel.value, verSel.value); hint.textContent = `Войди в свой аккаунт в ИИ • ${prompt}`;
+    opt.textContent = `${t.label} (${t.kind})`;
+    targetSel.appendChild(opt);
+  });
+
+  const copyPromptBtn = document.createElement("button");
+  copyPromptBtn.type = "button";
+  copyPromptBtn.className = "btn-action btn-copy";
+  copyPromptBtn.textContent = "Copy Prompt";
+
+  const openBtn = document.createElement("button");
+  openBtn.type = "button";
+  openBtn.className = "btn-action btn-copy-script";
+  openBtn.textContent = "Open AI (My Account)";
+
+  const hint = document.createElement("div");
+  hint.className = "hook-note";
+
+  const refreshHint = () => {
+    const prompt = buildAiPrompt(item, tokenValues, kindSel.value, verSel.value);
+    hint.textContent = `Войди в свой аккаунт в ИИ • ${prompt}`;
   };
 
   copyPromptBtn.onclick = async () => {
     const prompt = buildAiPrompt(item, tokenValues, kindSel.value, verSel.value);
     try {
       await copyText(prompt);
-      showToast(`Промпт ${verSel.value} скопирован`); } catch { showToast("Не удалось скопировать"); } };  openBtn.onclick = async () => { const prompt = buildAiPrompt(item, tokenValues, kindSel.value, verSel.value); try { await copyText(prompt); } catch {} window.open(targetSel.value, "_blank", "noopener,noreferrer"); };  kindSel.onchange = verSel.onchange = refreshHint; refreshHint();  head.append(kindSel, verSel, targetSel, copyPromptBtn, openBtn); box.append(head, hint); return box; }  function updateUI() { const count = hooks.length; const isFull = count >= FREE_LIMIT; if (counterText) counterText.textContent = `FREE • ${count}/${FREE_LIMIT}`; if (progressFill) progressFill.style.width = `${Math.min(100, (count / FREE_LIMIT) * 100)}%`;
+      showToast(`Промпт ${verSel.value} скопирован`);
+    } catch {
+      showToast("Не удалось скопировать");
+    }
+  };
+
+  openBtn.onclick = async () => {
+    const prompt = buildAiPrompt(item, tokenValues, kindSel.value, verSel.value);
+    try { await copyText(prompt); } catch {}
+    window.open(targetSel.value, "_blank", "noopener,noreferrer");
+  };
+
+  kindSel.onchange = verSel.onchange = refreshHint;
+  refreshHint();
+
+  head.append(kindSel, verSel, targetSel, copyPromptBtn, openBtn);
+  box.append(head, hint);
+  return box;
+}
+
+function updateUI() {
+  const count = hooks.length;
+  const isFull = count >= FREE_LIMIT;
+  if (counterText) counterText.textContent = `FREE • ${count}/${FREE_LIMIT}`;
+  if (progressFill) progressFill.style.width = `${Math.min(100, (count / FREE_LIMIT) * 100)}%`;
   if (input) input.disabled = isFull;
   if (bodyInput) bodyInput.disabled = isFull;
   if (ctaInput) ctaInput.disabled = isFull;
@@ -433,4 +493,256 @@ function render() {
         copyScriptBtn.textContent = "Copy Script";
         copyScriptBtn.onclick = async () => {
           const full = [
-            `Hook (0–3s): ${applyTokens(item.text, tokenValues)}`, item.body ? `Body (3–22s): ${applyTokens(item.body,
+            `Hook (0–3s): ${applyTokens(item.text, tokenValues)}`,
+            item.body ? `Body (3–22s): ${applyTokens(item.body, tokenValues)}` : "",
+            item.cta ? `CTA (22–30s): ${applyTokens(item.cta, tokenValues)}` : "",
+          ].filter(Boolean).join("\n");
+          try {
+            await copyText(full);
+            copyScriptBtn.classList.add("copied");
+            copyScriptBtn.textContent = "Copied";
+            showToast("Сценарий скопирован");
+            setTimeout(() => {
+              copyScriptBtn.classList.remove("copied");
+              copyScriptBtn.textContent = "Copy Script";
+            }, 1200);
+          } catch {
+            showToast("Ошибка копирования");
+          }
+        };
+        actions.appendChild(copyScriptBtn);
+      }
+
+      const aiBtn = document.createElement("button");
+      aiBtn.type = "button";
+      aiBtn.className = "btn-action";
+      aiBtn.textContent = "AI Studio";
+      aiBtn.onclick = () => {
+        aiBox.hidden = !aiBox.hidden;
+        aiBtn.classList.toggle("active", !aiBox.hidden);
+      };
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn-action";
+      editBtn.textContent = "Edit";
+      editBtn.onclick = () => {
+        editingIndex = idx;
+        render();
+      };
+
+      const dupBtn = document.createElement("button");
+      dupBtn.type = "button";
+      dupBtn.className = "btn-action";
+      dupBtn.textContent = "Duplicate";
+      dupBtn.onclick = () => {
+        if (hooks.length >= FREE_LIMIT) {
+          openModal();
+          showToast("Лимит Free 5/5");
+          return;
+        }
+        hooks.unshift({ ...hooks[idx], status: "Draft", createdAt: Date.now() });
+        save();
+        render();
+        showToast("Дубликат создан");
+      };
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-action btn-delete";
+      delBtn.textContent = "Delete";
+      delBtn.onclick = () => {
+        hooks.splice(idx, 1);
+        editingIndex = null;
+        save();
+        render();
+        showToast("Удалено");
+      };
+
+      actions.append(aiBtn, editBtn, dupBtn, delBtn);
+      li.appendChild(actions);
+    }
+
+    list.appendChild(li);
+  });
+
+  updateUI();
+}
+
+if (toggleScriptBtn && scriptFields) {
+  toggleScriptBtn.addEventListener("click", () => {
+    scriptFields.hidden = !scriptFields.hidden;
+    toggleScriptBtn.classList.toggle("active", !scriptFields.hidden);
+  });
+}
+
+document.querySelectorAll(".template-chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (!input || input.disabled) return;
+    const tpl = TEMPLATES[btn.dataset.template];
+    if (!tpl) return;
+    input.value = tpl.hook;
+    if (bodyInput) bodyInput.value = tpl.body || "";
+    if (ctaInput) ctaInput.value = tpl.cta || "";
+    if (scriptFields && (tpl.body || tpl.cta)) {
+      scriptFields.hidden = false;
+      toggleScriptBtn?.classList.add("active");
+    }
+    updateCharCount();
+    input.focus();
+    showToast("Пресет загружен");
+  });
+});
+
+document.querySelectorAll("#tag-picker .tag-chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#tag-picker .tag-chip").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedTag = btn.dataset.tag;
+  });
+});
+
+document.querySelectorAll("#filter-bar .filter-chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#filter-bar .filter-chip").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeFilter = btn.dataset.filter;
+    render();
+  });
+});
+
+if (input) input.addEventListener("input", updateCharCount);
+if (statusFilter) statusFilter.addEventListener("change", () => { activeStatus = statusFilter.value; render(); });
+if (searchInput) searchInput.addEventListener("input", () => { searchQuery = searchInput.value; render(); });
+if (sortSelect) sortSelect.addEventListener("change", () => { sortBy = sortSelect.value; render(); });
+if (compactBtn) {
+  compactBtn.addEventListener("click", () => {
+    isCompact = !isCompact;
+    localStorage.setItem(COMPACT_KEY, isCompact ? "1" : "0");
+    render();
+  });
+}
+
+function submitHook() {
+  if (!input) return;
+  if (hooks.length >= FREE_LIMIT) {
+    openModal();
+    return;
+  }
+  const val = input.value.trim();
+  if (!val) return;
+  hooks.unshift({
+    text: val,
+    body: bodyInput ? bodyInput.value.trim() : "",
+    cta: ctaInput ? ctaInput.value.trim() : "",
+    tag: selectedTag,
+    status: statusSelect ? statusSelect.value : "Draft",
+    note: noteInput ? noteInput.value.trim() : "",
+    createdAt: Date.now(),
+  });
+  save();
+  render();
+  input.value = "";
+  if (bodyInput) bodyInput.value = "";
+  if (ctaInput) ctaInput.value = "";
+  if (noteInput) noteInput.value = "";
+  updateCharCount();
+  showToast("Сохранено");
+}
+
+if (form && input) {
+  form.addEventListener("submit", (e) => { e.preventDefault(); submitHook(); });
+  input.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); submitHook(); }
+  });
+}
+
+if (seedBtn) {
+  seedBtn.addEventListener("click", () => {
+    const tpl = TEMPLATES.patch30;
+    hooks.unshift({
+      text: tpl.hook,
+      body: tpl.body,
+      cta: tpl.cta,
+      tag: "Shorts",
+      status: "Tested",
+      note: "30s patch breakdown sample",
+      createdAt: Date.now(),
+    });
+    save();
+    render();
+    showToast("30s пример загружен");
+  });
+}
+
+function downloadFile(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+if (exportTxtBtn) {
+  exportTxtBtn.addEventListener("click", () => {
+    if (!hooks.length) return showToast("Список пуст");
+    const content = hooks
+      .map((h, i) => [
+        `${i + 1}. [${h.tag} | ${h.status}]`,
+        `Hook: ${h.text}`,
+        h.body ? `Body: ${h.body}` : "",
+        h.cta ? `CTA: ${h.cta}` : "",
+        h.note ? `Note: ${h.note}` : "",
+      ].filter(Boolean).join("\n"))
+      .join("\n\n");
+    downloadFile(content, "hooks-scripts-backup.txt", "text/plain;charset=utf-8");
+    showToast("TXT скачан");
+  });
+}
+
+if (exportJsonBtn) {
+  exportJsonBtn.addEventListener("click", () => {
+    if (!hooks.length) return showToast("Список пуст");
+    downloadFile(JSON.stringify(hooks, null, 2), "hooks-scripts-backup.json", "application/json;charset=utf-8");
+    showToast("JSON скачан");
+  });
+}
+
+if (importJsonBtn && importFileInput) {
+  importJsonBtn.addEventListener("click", () => importFileInput.click());
+  importFileInput.addEventListener("change", async () => {
+    const file = importFileInput.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!Array.isArray(parsed)) throw new Error("Invalid format");
+      const imported = parsed.map((item, i) => normalizeItem(item, Date.now() - i * 1000)).filter((h) => h.text);
+      const available = Math.max(0, FREE_LIMIT - hooks.length);
+      if (available === 0) { openModal(); showToast("Лимит Free 5/5"); return; }
+      hooks = [...imported.slice(0, available), ...hooks];
+      save();
+      render();
+      showToast(`Импортировано: ${Math.min(imported.length, available)}`);
+    } catch {
+      showToast("Ошибка чтения JSON");
+    } finally {
+      importFileInput.value = "";
+    }
+  });
+}
+
+function openModal() { if (!proModal) return; proModal.hidden = false; proModal.style.display = "flex"; }
+function closeModal() { if (!proModal) return; proModal.hidden = true; proModal.style.display = "none"; }
+
+if (proModal) closeModal();
+if (proTrigger) proTrigger.addEventListener("click", openModal);
+if (footerProBtn) footerProBtn.addEventListener("click", openModal);
+if (closeModalBtn) closeModalBtn.addEventListener("click", closeModal);
+if (modalOkBtn) modalOkBtn.addEventListener("click", () => { closeModal(); showToast("Записали в планы PRO"); });
+if (proModal) proModal.addEventListener("click", (e) => { if (e.target === proModal) closeModal(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && proModal && !proModal.hidden) closeModal(); });
+
+updateCharCount();
+render();
