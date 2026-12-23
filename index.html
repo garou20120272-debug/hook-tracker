@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hook Tracker — Pocket Hook Vault</title>
+  <title>Hook Tracker — Universal Script & Hook Vault</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2338bdf8'%3E%3Cpath d='M12 2a5 5 0 0 0-5 5v3H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2V7a5 5 0 0 0-5-5zm-3 5a3 3 0 0 1 6 0v3H9V7zm3 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -20,7 +20,7 @@
         </div>
         <div>
           <h1>Hook Tracker</h1>
-          <p class="subtitle">First 3 seconds vault • Copy in 1 tap</p>
+          <p class="subtitle">Hooks • 30s scripts • Token fill • 1-tap copy</p>
         </div>
       </div>
 
@@ -36,15 +36,24 @@
 
     <form id="hook-form" class="panel input-card">
       <div class="composer-top">
-        <textarea id="hook-input" rows="2" placeholder="Вставь хук или сценарий (Ctrl/Cmd + Enter для сохранения)..." required></textarea>
+        <textarea id="hook-input" rows="2" placeholder="Hook (0–3s): вставь зацепку (Ctrl/Cmd + Enter для сохранения)..." required></textarea>
         <span id="char-count" class="char-count">0</span>
+      </div>
+
+      <div class="script-toggle-row">
+        <button type="button" id="toggle-script-fields" class="btn-ghost">+ Body & CTA (30s script)</button>
+      </div>
+
+      <div id="script-fields" class="script-fields" hidden>
+        <textarea id="body-input" rows="2" placeholder="Body (3–22s): разбор, факты, [weapon/feature] и контекст..."></textarea>
+        <input type="text" id="cta-input" class="note-input" placeholder="CTA (22–30s): вопрос, призыв в комменты или ссылка...">
       </div>
 
       <input type="text" id="note-input" class="note-input" placeholder="Заметка к тесту: гипотеза, ролик, метрика...">
 
       <div class="templates-row">
         <span class="mini-label">Presets</span>
-        <button type="button" class="template-chip" data-template="patch">Meta / Patch</button>
+        <button type="button" class="template-chip" data-template="patch30">30s Patch / Meta</button>
         <button type="button" class="template-chip" data-template="contrarian">Contrarian</button>
         <button type="button" class="template-chip" data-template="question">Curiosity Gap</button>
       </div>
@@ -63,13 +72,13 @@
             <option value="Winner">Winner</option>
           </select>
         </div>
-        <button type="submit" class="btn-add" id="submit-btn">Save Hook</button>
+        <button type="submit" class="btn-add" id="submit-btn">Save</button>
       </div>
     </form>
 
     <section class="panel controls-panel">
       <div class="search-sort-row">
-        <input type="search" id="search-input" class="search-input" placeholder="Поиск по тексту, заметке или статусу...">
+        <input type="search" id="search-input" class="search-input" placeholder="Поиск по хуку, телу, CTA, заметке...">
         <select id="status-filter" class="select-control" aria-label="Фильтр статуса">
           <option value="All">All statuses</option>
           <option value="Winner">Winner</option>
@@ -106,8 +115,8 @@
     <ul id="hook-list" class="hook-list"></ul>
 
     <div id="empty-state" class="empty-state" hidden>
-      <p>Хранилище пусто. Добавь хук или загрузи стартовый пресет.</p>
-      <button type="button" id="seed-btn" class="btn-secondary">Load Sample Hook</button>
+      <p>Хранилище пусто. Загрузи готовый 30s пресет или добавь свой хук.</p>
+      <button type="button" id="seed-btn" class="btn-secondary">Load 30s Sample</button>
     </div>
 
     <footer>
@@ -121,11 +130,11 @@
         <h2>Hook Tracker <span class="pro-pill">PRO</span></h2>
         <button type="button" id="close-modal" class="icon-close" aria-label="Закрыть">×</button>
       </div>
-      <p class="modal-desc">Бесплатный слой: до 5 хуков в локальном хранилище браузера. В PRO планируются:</p>
+      <p class="modal-desc">Бесплатный слой: до 5 сценариев/хуков в браузере. В PRO планируются:</p>
       <ul class="pro-features">
-        <li>Безлимитная библиотека хуков и папок</li>
+        <li>Безлимитная библиотека сценариев и папок</li>
         <li>Синхронизация между телефоном и ПК</li>
-        <li>A/B-метрики удержания по каждому хуку</li>
+        <li>Пакеты пресетов под ниши и клиентов</li>
         <li>Быстрый экспорт в Notion и Docs</li>
       </ul>
       <button type="button" id="modal-ok" class="btn-add full-width">Понятно, буду ждать</button>
