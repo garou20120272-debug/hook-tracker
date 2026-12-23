@@ -1,111 +1,114 @@
 const form = document.querySelector("#hook-form");
 const input = document.querySelector("#hook-input");
 const list = document.querySelector("#hook-list");
+const appEl = document.querySelector(".app") || document.body;
 
 const KEY = "hooks_v1";
 const FREE_LIMIT = 5;
-let hooks = JSON.parse(localStorage.getItem(KEY) || "[]");
 
-const header = document.querySelector("h1");
+function loadHooks() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed.map((x) => String(x)) : [];
+  } catch {
+    return [];
+  }
+}
+
+let hooks = loadHooks();
+
+const header = appEl.querySelector("h1");
 const counter = document.createElement("span");
-counter.style.marginLeft = "12px";
-counter.style.fontSize = "16px";
-counter.style.color = "#9ca3af";
-if (header) header.append(counter);
+counter.className = "counter";
+if (header) {
+  header.append(counter);
+}
 
 function save() {
-  localStorage.setItem(KEY, JSON.stringify(hooks));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(hooks));
+  } catch {
+    // Игнорируем ошибку квоты/приватного режима, чтобы UI не падал
+  }
+}
+
+function updateLimitUI() {
+  const isFull = hooks.length >= FREE_LIMIT;
+  counter.textContent = `Free: ${hooks.length}/${FREE_LIMIT}`;
+  if (input) input.disabled = isFull;
+  const submitBtn = form ? form.querySelector("button[type='submit']") : null;
+  if (submitBtn) submitBtn.disabled = isFull;
 }
 
 function render() {
-  counter.textContent = `Free: ${hooks.length}/${FREE_LIMIT}`;
+  if (!list) {
+    updateLimitUI();
+    return;
+  }
+
   list.innerHTML = "";
 
   hooks.forEach((text, i) => {
     const li = document.createElement("li");
-    li.style.display = "flex";
-    li.style.justifyContent = "space-between";
-    li.style.alignItems = "center";
-    li.style.gap = "12px";
-    li.style.marginTop = "10px";
+    li.className = "hook-item";
 
     const span = document.createElement("span");
+    span.className = "hook-text";
     span.textContent = text;
-    span.style.flex = "1";
-    span.style.minWidth = "0";
-    span.style.overflowWrap = "anywhere";
-    span.style.wordBreak = "break-word";
 
     const actions = document.createElement("div");
-    actions.style.display = "flex";
-    actions.style.gap = "6px";
-    actions.style.flexShrink = "0";
+    actions.className = "hook-actions";
 
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
+    copyBtn.className = "secondary";
     copyBtn.textContent = "Копировать";
-    copyBtn.onclick = () => navigator.clipboard?.writeText(text);
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = "Скопировано";
+        setTimeout(() => {
+          copyBtn.textContent = "Копировать";
+        }, 1200);
+      } catch {
+        copyBtn.textContent = "Ошибка";
+      }
+    });
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
+    delBtn.className = "danger";
     delBtn.textContent = "Удалить";
-    delBtn.onclick = () => {
+    delBtn.addEventListener("click", () => {
       hooks.splice(i, 1);
       save();
       render();
-    };
+    });
 
     actions.append(copyBtn, delBtn);
     li.append(span, actions);
     list.append(li);
   });
 
-  const locked = hooks.length >= FREE_LIMIT;
-  input.disabled = locked;
-  form.querySelector("button[type='submit']").disabled = locked;
+  updateLimitUI();
 }
 
-form.addEventListener("submit", (e) => {
-  e.preventDefault();
-  if (hooks.length >= FREE_LIMIT) return;
-  const val = input.value.trim();
-  if (!val) return;
-  hooks.unshift(val);
-  save();
-  render();
-  input.value = "";
-});
+if (form && input) {
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (hooks.length >= FREE_LIMIT) return;
 
-render(); 
-#hook-list {
-  list-style: none;
-  padding: 0;
-  margin: 16px 0 0;
+    const val = input.value.trim();
+    if (!val) return;
+
+    hooks.unshift(val);
+    save();
+    render();
+
+    input.value = "";
+    input.focus();
+  });
 }
 
-#hook-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  margin-top: 10px;
-  border-radius: 10px;
-  background: #161b22;
-  overflow: hidden;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-#hook-list li > span:first-child {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-#hook-list li > div {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-}
+render();
