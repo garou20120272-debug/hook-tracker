@@ -62,12 +62,16 @@ const AI_TARGETS = [
 
 const PROMPT_VERSIONS = {
   image: {
-    v1: (item, hook) => `9:16 vertical AI slop aesthetic, glossy neon glass hook card, bold text "${hook}", dark obsidian background, high contrast.`,
-    v2: (item, hook) => `9:16 floating smartphone mockup showing dark SaaS script UI, highlight "${hook}", cyan/blue rim light, crisp mobile ad.`,
+    v1: (item, hook) =>
+      `9:16 vertical AI slop aesthetic, glossy neon glass hook card, bold text "${hook}", dark obsidian background, high contrast.`,
+    v2: (item, hook) =>
+      `9:16 floating smartphone mockup showing dark SaaS script UI, highlight "${hook}", cyan/blue rim light, crisp mobile ad.`,
   },
   video: {
-    v1: (item, hook) => `9:16 vertical 3D motion, fast push-in camera, glowing cyan sparks, on-screen hook "${hook}", 4s loop.`,
-    v2: (item, hook) => `9:16 B-roll pacing for ${item.tag}: opener "${hook}", dynamic zoom cuts, clean space for subtitles.`,
+    v1: (item, hook) =>
+      `9:16 vertical 3D motion, fast push-in camera, glowing cyan sparks, on-screen hook "${hook}", 4s loop.`,
+    v2: (item, hook) =>
+      `9:16 B-roll pacing for ${item.tag}: opener "${hook}", dynamic zoom cuts, clean space for subtitles.`,
   },
 };
 
@@ -80,7 +84,6 @@ let searchQuery = "";
 let sortBy = "newest";
 let editingIndex = null;
 let isCompact = false;
-let memoryHooks = [];
 
 try {
   isCompact = localStorage.getItem(COMPACT_KEY) === "1";
@@ -115,10 +118,8 @@ function loadHooks() {
 }
 
 let hooks = loadHooks();
-memoryHooks = hooks.slice();
 
 function save() {
-  memoryHooks = hooks.slice();
   try {
     localStorage.setItem(KEY, JSON.stringify(hooks));
   } catch {
@@ -130,7 +131,7 @@ function showToast(msg) {
   if (!toastEl) return;
   toastEl.textContent = msg;
   toastEl.classList.add("show");
-  setTimeout(() => toastEl.classList.remove("show"), 1800);
+  setTimeout(() => toastEl.classList.remove("show"), 1600);
 }
 
 async function copyText(text) {
@@ -232,7 +233,9 @@ function createAiLauncher(item, tokenValues) {
 
   openBtn.onclick = async () => {
     const prompt = buildAiPrompt(item, tokenValues, kindSel.value, verSel.value);
-    try { await copyText(prompt); } catch {}
+    try {
+      await copyText(prompt);
+    } catch {}
     window.open(targetSel.value, "_blank", "noopener,noreferrer");
   };
 
@@ -464,293 +467,4 @@ function render() {
         toggleBtn.className = "toggle-btn";
         toggleBtn.textContent = hasScript ? "Show script" : "Read more";
         toggleBtn.onclick = () => {
-          const isCollapsed = p.classList.toggle("collapsed");
-          if (scriptBox) scriptBox.hidden = isCollapsed;
-          toggleBtn.textContent = !isCollapsed ? "Collapse" : hasScript ? "Show script" : "Read more";
-        };
-        li.appendChild(toggleBtn);
-      }
-
-      const actions = document.createElement("div");
-      actions.className = "hook-actions";
-
-      const copyHookBtn = document.createElement("button");
-      copyHookBtn.type = "button";
-      copyHookBtn.className = "btn-action btn-copy";
-      copyHookBtn.textContent = "Copy Hook";
-      copyHookBtn.onclick = async () => {
-        try {
-          await copyText(applyTokens(item.text, tokenValues));
-          copyHookBtn.classList.add("copied");
-          copyHookBtn.textContent = "Copied";
-          showToast("Хук скопирован");
-          setTimeout(() => {
-            copyHookBtn.classList.remove("copied");
-            copyHookBtn.textContent = "Copy Hook";
-          }, 1200);
-        } catch {
-          showToast("Ошибка копирования");
-        }
-      };
-      actions.appendChild(copyHookBtn);
-
-      if (hasScript) {
-        const copyScriptBtn = document.createElement("button");
-        copyScriptBtn.type = "button";
-        copyScriptBtn.className = "btn-action btn-copy-script";
-        copyScriptBtn.textContent = "Copy Script";
-        copyScriptBtn.onclick = async () => {
-          const full = [
-            `Hook (0–3s): ${applyTokens(item.text, tokenValues)}`,
-            item.body ? `Body (3–22s): ${applyTokens(item.body, tokenValues)}` : "",
-            item.cta ? `CTA (22–30s): ${applyTokens(item.cta, tokenValues)}` : "",
-          ].filter(Boolean).join("\n");
-          try {
-            await copyText(full);
-            copyScriptBtn.classList.add("copied");
-            copyScriptBtn.textContent = "Copied";
-            showToast("Сценарий скопирован");
-            setTimeout(() => {
-              copyScriptBtn.classList.remove("copied");
-              copyScriptBtn.textContent = "Copy Script";
-            }, 1200);
-          } catch {
-            showToast("Ошибка копирования");
-          }
-        };
-        actions.appendChild(copyScriptBtn);
-      }
-
-      const aiBtn = document.createElement("button");
-      aiBtn.type = "button";
-      aiBtn.className = "btn-action";
-      aiBtn.textContent = "AI Studio";
-      aiBtn.onclick = () => {
-        aiBox.hidden = !aiBox.hidden;
-        aiBtn.classList.toggle("active", !aiBox.hidden);
-      };
-
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "btn-action";
-      editBtn.textContent = "Edit";
-      editBtn.onclick = () => {
-        editingIndex = idx;
-        render();
-      };
-
-      const dupBtn = document.createElement("button");
-      dupBtn.type = "button";
-      dupBtn.className = "btn-action";
-      dupBtn.textContent = "Duplicate";
-      dupBtn.onclick = () => {
-        if (hooks.length >= FREE_LIMIT) {
-          openModal();
-          showToast("Лимит Free 5/5");
-          return;
-        }
-        hooks.unshift({ ...hooks[idx], status: "Draft", createdAt: Date.now() });
-        save();
-        render();
-        showToast("Дубликат создан");
-      };
-
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "btn-action btn-delete";
-      delBtn.textContent = "Delete";
-      delBtn.onclick = () => {
-        hooks.splice(idx, 1);
-        editingIndex = null;
-        save();
-        render();
-        showToast("Удалено");
-      };
-
-      actions.append(aiBtn, editBtn, dupBtn, delBtn);
-      li.appendChild(actions);
-    }
-
-    list.appendChild(li);
-  });
-
-  updateUI();
-}
-
-if (toggleScriptBtn && scriptFields) {
-  toggleScriptBtn.addEventListener("click", () => {
-    scriptFields.hidden = !scriptFields.hidden;
-    toggleScriptBtn.classList.toggle("active", !scriptFields.hidden);
-  });
-}
-
-document.querySelectorAll(".template-chip").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    if (!input || input.disabled) return;
-    const tpl = TEMPLATES[btn.dataset.template];
-    if (!tpl) return;
-    input.value = tpl.hook;
-    if (bodyInput) bodyInput.value = tpl.body || "";
-    if (ctaInput) ctaInput.value = tpl.cta || "";
-    if (scriptFields && (tpl.body || tpl.cta)) {
-      scriptFields.hidden = false;
-      toggleScriptBtn?.classList.add("active");
-    }
-    updateCharCount();
-    input.focus();
-    showToast("Пресет загружен");
-  });
-});
-
-document.querySelectorAll("#tag-picker .tag-chip").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("#tag-picker .tag-chip").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    selectedTag = btn.dataset.tag;
-  });
-});
-
-document.querySelectorAll("#filter-bar .filter-chip").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("#filter-bar .filter-chip").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    activeFilter = btn.dataset.filter;
-    render();
-  });
-});
-
-if (input) input.addEventListener("input", updateCharCount);
-if (statusFilter) statusFilter.addEventListener("change", () => { activeStatus = statusFilter.value; render(); });
-if (searchInput) searchInput.addEventListener("input", () => { searchQuery = searchInput.value; render(); });
-if (sortSelect) sortSelect.addEventListener("change", () => { sortBy = sortSelect.value; render(); });
-if (compactBtn) {
-  compactBtn.addEventListener("click", () => {
-    isCompact = !isCompact;
-    try { localStorage.setItem(COMPACT_KEY, isCompact ? "1" : "0"); } catch {}
-    render();
-  });
-}
-
-function submitHook() {
-  if (!input) return;
-  if (hooks.length >= FREE_LIMIT) {
-    openModal();
-    return;
-  }
-  const val = input.value.trim();
-  if (!val) return;
-  hooks.unshift({
-    text: val,
-    body: bodyInput ? bodyInput.value.trim() : "",
-    cta: ctaInput ? ctaInput.value.trim() : "",
-    tag: selectedTag,
-    status: statusSelect ? statusSelect.value : "Draft",
-    note: noteInput ? noteInput.value.trim() : "",
-    createdAt: Date.now(),
-  });
-  save();
-  render();
-  input.value = "";
-  if (bodyInput) bodyInput.value = "";
-  if (ctaInput) ctaInput.value = "";
-  if (noteInput) noteInput.value = "";
-  updateCharCount();
-  showToast("Сохранено");
-}
-
-if (form && input) {
-  form.addEventListener("submit", (e) => { e.preventDefault(); submitHook(); });
-  input.addEventListener("keydown", (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); submitHook(); }
-  });
-}
-
-if (seedBtn) {
-  seedBtn.addEventListener("click", () => {
-    const tpl = TEMPLATES.patch30;
-    hooks.unshift({
-      text: tpl.hook,
-      body: tpl.body,
-      cta: tpl.cta,
-      tag: "Shorts",
-      status: "Tested",
-      note: "30s patch breakdown sample",
-      createdAt: Date.now(),
-    });
-    save();
-    render();
-    showToast("30s пример загружен");
-  });
-}
-
-function downloadFile(content, filename, mime) {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-if (exportTxtBtn) {
-  exportTxtBtn.addEventListener("click", () => {
-    if (!hooks.length) return showToast("Список пуст");
-    const content = hooks
-      .map((h, i) => [
-        `${i + 1}. [${h.tag} | ${h.status}]`,
-        `Hook: ${h.text}`,
-        h.body ? `Body: ${h.body}` : "",
-        h.cta ? `CTA: ${h.cta}` : "",
-        h.note ? `Note: ${h.note}` : "",
-      ].filter(Boolean).join("\n"))
-      .join("\n\n");
-    downloadFile(content, "hooks-scripts-backup.txt", "text/plain;charset=utf-8");
-    showToast("TXT скачан");
-  });
-}
-
-if (exportJsonBtn) {
-  exportJsonBtn.addEventListener("click", () => {
-    if (!hooks.length) return showToast("Список пуст");
-    downloadFile(JSON.stringify(hooks, null, 2), "hooks-scripts-backup.json", "application/json;charset=utf-8");
-    showToast("JSON скачан");
-  });
-}
-
-if (importJsonBtn && importFileInput) {
-  importJsonBtn.addEventListener("click", () => importFileInput.click());
-  importFileInput.addEventListener("change", async () => {
-    const file = importFileInput.files?.[0];
-    if (!file) return;
-    try {
-      const parsed = JSON.parse(await file.text());
-      if (!Array.isArray(parsed)) throw new Error("Invalid format");
-      const imported = parsed.map((item, i) => normalizeItem(item, Date.now() - i * 1000)).filter((h) => h.text);
-      const available = Math.max(0, FREE_LIMIT - hooks.length);
-      if (available === 0) { openModal(); showToast("Лимит Free 5/5"); return; }
-      hooks = [...imported.slice(0, available), ...hooks];
-      save();
-      render();
-      showToast(`Импортировано: ${Math.min(imported.length, available)}`);
-    } catch {
-      showToast("Ошибка чтения JSON");
-    } finally {
-      importFileInput.value = "";
-    }
-  });
-}
-
-function openModal() { if (!proModal) return; proModal.hidden = false; proModal.style.display = "flex"; }
-function closeModal() { if (!proModal) return; proModal.hidden = true; proModal.style.display = "none"; }
-
-if (proModal) closeModal();
-if (proTrigger) proTrigger.addEventListener("click", openModal);
-if (footerProBtn) footerProBtn.addEventListener("click", openModal);
-if (closeModalBtn) closeModalBtn.addEventListener("click", closeModal);
-if (modalOkBtn) modalOkBtn.addEventListener("click", () => { closeModal(); showToast("Записали в планы PRO"); });
-if (proModal) proModal.addEventListener("click", (e) => { if (e.target === proModal) closeModal(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && proModal && !proModal.hidden) closeModal(); });
-
-updateCharCount();
-render();
+          const isCollapsed = p.classList.toggle("
