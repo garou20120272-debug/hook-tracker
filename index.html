@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hook Tracker — Карманный пульт для хуков</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563eb'%3E%3Cpath d='M12 2a5 5 0 0 0-5 5v3H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2V7a5 5 0 0 0-5-5zm-3 5a3 3 0 0 1 6 0v3H9V7zm3 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4z'/%3E%3C/svg%3E">
+  <title>Hook Tracker — Pocket Hook Vault</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2338bdf8'%3E%3Cpath d='M12 2a5 5 0 0 0-5 5v3H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2V7a5 5 0 0 0-5-5zm-3 5a3 3 0 0 1 6 0v3H9V7zm3 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
   <div class="container">
-    <header>
+    <header class="topbar">
       <div class="brand">
         <div class="brand-icon">
           <svg viewBox="0 0 24 24">
@@ -18,7 +20,7 @@
         </div>
         <div>
           <h1>Hook Tracker</h1>
-          <p class="subtitle">Храни и копируй первые 3 секунды ролика</p>
+          <p class="subtitle">First 3 seconds vault • Copy in 1 tap</p>
         </div>
       </div>
 
@@ -32,61 +34,105 @@
       <div id="progress-fill" class="progress-fill"></div>
     </div>
 
-    <form id="hook-form" class="input-card">
-      <textarea id="hook-input" rows="2" placeholder="Введи хук или идею для старта ролика..." required></textarea>
+    <form id="hook-form" class="panel input-card">
+      <div class="composer-top">
+        <textarea id="hook-input" rows="2" placeholder="Вставь хук или сценарий (Ctrl/Cmd + Enter для сохранения)..." required></textarea>
+        <span id="char-count" class="char-count">0</span>
+      </div>
+
+      <input type="text" id="note-input" class="note-input" placeholder="Заметка к тесту: гипотеза, ролик, метрика...">
+
+      <div class="templates-row">
+        <span class="mini-label">Presets</span>
+        <button type="button" class="template-chip" data-template="patch">Meta / Patch</button>
+        <button type="button" class="template-chip" data-template="contrarian">Contrarian</button>
+        <button type="button" class="template-chip" data-template="question">Curiosity Gap</button>
+      </div>
+
       <div class="form-bottom">
-        <div class="tag-picker" id="tag-picker">
-          <button type="button" class="tag-chip active" data-tag="TikTok">TikTok</button>
-          <button type="button" class="tag-chip" data-tag="Shorts">Shorts</button>
-          <button type="button" class="tag-chip" data-tag="Reels">Reels</button>
-          <button type="button" class="tag-chip" data-tag="Other">Другое</button>
+        <div class="picker-group">
+          <div class="tag-picker" id="tag-picker">
+            <button type="button" class="tag-chip active" data-tag="TikTok">TikTok</button>
+            <button type="button" class="tag-chip" data-tag="Shorts">Shorts</button>
+            <button type="button" class="tag-chip" data-tag="Reels">Reels</button>
+            <button type="button" class="tag-chip" data-tag="Other">Other</button>
+          </div>
+          <select id="status-select" class="select-control" aria-label="Статус">
+            <option value="Draft">Draft</option>
+            <option value="Tested">Tested</option>
+            <option value="Winner">Winner</option>
+          </select>
         </div>
-        <button type="submit" class="btn-add" id="submit-btn">Добавить</button>
+        <button type="submit" class="btn-add" id="submit-btn">Save Hook</button>
       </div>
     </form>
 
-    <div class="toolbar">
-      <div class="filter-bar" id="filter-bar">
-        <button type="button" class="filter-chip active" data-filter="All">Все</button>
-        <button type="button" class="filter-chip" data-filter="TikTok">TikTok</button>
-        <button type="button" class="filter-chip" data-filter="Shorts">Shorts</button>
-        <button type="button" class="filter-chip" data-filter="Reels">Reels</button>
-        <button type="button" class="filter-chip" data-filter="Other">Другое</button>
+    <section class="panel controls-panel">
+      <div class="search-sort-row">
+        <input type="search" id="search-input" class="search-input" placeholder="Поиск по тексту, заметке или статусу...">
+        <select id="status-filter" class="select-control" aria-label="Фильтр статуса">
+          <option value="All">All statuses</option>
+          <option value="Winner">Winner</option>
+          <option value="Tested">Tested</option>
+          <option value="Draft">Draft</option>
+        </select>
+        <select id="sort-select" class="select-control" aria-label="Сортировка">
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+          <option value="status">By status</option>
+          <option value="tag">By tag</option>
+        </select>
+        <button type="button" id="compact-btn" class="btn-ghost">Compact</button>
       </div>
-      <button type="button" id="export-btn" class="btn-ghost" title="Скачать базу в TXT">Экспорт .txt</button>
-    </div>
+
+      <div class="toolbar">
+        <div class="filter-bar" id="filter-bar">
+          <button type="button" class="filter-chip active" data-filter="All">All</button>
+          <button type="button" class="filter-chip" data-filter="TikTok">TikTok</button>
+          <button type="button" class="filter-chip" data-filter="Shorts">Shorts</button>
+          <button type="button" class="filter-chip" data-filter="Reels">Reels</button>
+          <button type="button" class="filter-chip" data-filter="Other">Other</button>
+        </div>
+
+        <div class="io-actions">
+          <button type="button" id="export-txt-btn" class="btn-ghost">TXT</button>
+          <button type="button" id="export-json-btn" class="btn-ghost">JSON ↓</button>
+          <button type="button" id="import-json-btn" class="btn-ghost">JSON ↑</button>
+          <input type="file" id="import-file-input" accept="application/json,.json" hidden>
+        </div>
+      </div>
+    </section>
 
     <ul id="hook-list" class="hook-list"></ul>
 
     <div id="empty-state" class="empty-state" hidden>
-      <p>Пока пусто. Добавь свой первый хук или загрузи готовый пример:</p>
-      <button type="button" id="seed-btn" class="btn-secondary">Вставить пример хука</button>
+      <p>Хранилище пусто. Добавь хук или загрузи стартовый пресет.</p>
+      <button type="button" id="seed-btn" class="btn-secondary">Load Sample Hook</button>
     </div>
 
     <footer>
-      Hook Tracker • <button type="button" id="footer-pro-btn" class="link-btn">Скоро Pro-версия</button>
+      Hook Tracker • <button type="button" id="footer-pro-btn" class="link-btn">PRO Roadmap</button>
     </footer>
   </div>
 
-  <!-- Модальное окно Pro -->
   <div id="pro-modal" class="modal-backdrop" hidden>
     <div class="modal-card">
       <div class="modal-header">
         <h2>Hook Tracker <span class="pro-pill">PRO</span></h2>
-        <button type="button" id="close-modal" class="icon-close">×</button>
+        <button type="button" id="close-modal" class="icon-close" aria-label="Закрыть">×</button>
       </div>
-      <p class="modal-desc">Сейчас ты на бесплатном плане (до 5 хуков в браузере). В Pro-версии откроется:</p>
+      <p class="modal-desc">Бесплатный слой: до 5 хуков в локальном хранилище браузера. В PRO планируются:</p>
       <ul class="pro-features">
-        <li>Безлимитное количество хуков и сценариев</li>
+        <li>Безлимитная библиотека хуков и папок</li>
         <li>Синхронизация между телефоном и ПК</li>
-        <li>Папки под разные каналы и клиентов</li>
-        <li>Экспорт в Notion / Google Docs в один клик</li>
+        <li>A/B-метрики удержания по каждому хуку</li>
+        <li>Быстрый экспорт в Notion и Docs</li>
       </ul>
       <button type="button" id="modal-ok" class="btn-add full-width">Понятно, буду ждать</button>
     </div>
   </div>
 
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js" defer></script>
 </body>
