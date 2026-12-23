@@ -63,15 +63,15 @@ const AI_TARGETS = [
 const PROMPT_VERSIONS = {
   image: {
     v1: (item, hook) =>
-      `9:16 vertical AI slop aesthetic, glossy neon glass hook card, bold text "${hook}", dark obsidian background, high contrast.`,
+      '9:16 vertical AI slop aesthetic, glossy neon glass hook card, bold text "' + hook + '", dark obsidian background, high contrast.',
     v2: (item, hook) =>
-      `9:16 floating smartphone mockup showing dark SaaS script UI, highlight "${hook}", cyan/blue rim light, crisp mobile ad.`,
+      '9:16 floating smartphone mockup showing dark SaaS script UI, highlight "' + hook + '", cyan/blue rim light, crisp mobile ad.',
   },
   video: {
     v1: (item, hook) =>
-      `9:16 vertical 3D motion, fast push-in camera, glowing cyan sparks, on-screen hook "${hook}", 4s loop.`,
+      '9:16 vertical 3D motion, fast push-in camera, glowing cyan sparks, on-screen hook "' + hook + '", 4s loop.',
     v2: (item, hook) =>
-      `9:16 B-roll pacing for ${item.tag}: opener "${hook}", dynamic zoom cuts, clean space for subtitles.`,
+      '9:16 B-roll pacing for ' + item.tag + ': opener "' + hook + '", dynamic zoom cuts, clean space for subtitles.',
   },
 };
 
@@ -85,44 +85,58 @@ let sortBy = "newest";
 let editingIndex = null;
 let isCompact = false;
 
-try {
-  isCompact = localStorage.getItem(COMPACT_KEY) === "1";
-} catch {}
-
-function normalizeItem(item, fallbackTs = Date.now()) {
-  if (typeof item === "string") {
-    return { text: item, body: "", cta: "", tag: "TikTok", status: "Draft", note: "", createdAt: fallbackTs };
+function readStorage(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch (e) {
+    return null;
   }
-  const tag = ["TikTok", "Shorts", "Reels", "Other"].includes(item?.tag) ? item.tag : "Other";
-  const status = ["Draft", "Tested", "Winner"].includes(item?.status) ? item.status : "Draft";
+}
+
+function writeStorage(key, val) {
+  try {
+    window.localStorage.setItem(key, val);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+isCompact = readStorage(COMPACT_KEY) === "1";
+
+function normalizeItem(item, fallbackTs) {
+  const ts = fallbackTs || Date.now();
+  if (typeof item === "string") {
+    return { text: item, body: "", cta: "", tag: "TikTok", status: "Draft", note: "", createdAt: ts };
+  }
+  const tag = ["TikTok", "Shorts", "Reels", "Other"].includes(item && item.tag) ? item.tag : "Other";
+  const status = ["Draft", "Tested", "Winner"].includes(item && item.status) ? item.status : "Draft";
   return {
-    text: String(item?.text || ""),
-    body: String(item?.body || ""),
-    cta: String(item?.cta || ""),
+    text: String((item && item.text) || ""),
+    body: String((item && item.body) || ""),
+    cta: String((item && item.cta) || ""),
     tag,
     status,
-    note: String(item?.note || ""),
-    createdAt: Number(item?.createdAt) || fallbackTs,
+    note: String((item && item.note) || ""),
+    createdAt: Number(item && item.createdAt) || ts,
   };
 }
 
 function loadHooks() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = readStorage(KEY);
     const parsed = JSON.parse(raw || "[]");
     if (Array.isArray(parsed)) {
       return parsed.map((item, i) => normalizeItem(item, Date.now() - i * 1000)).filter((h) => h.text);
     }
-  } catch {}
+  } catch (e) {}
   return [];
 }
 
 let hooks = loadHooks();
 
 function save() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(hooks));
-  } catch {
+  if (!writeStorage(KEY, JSON.stringify(hooks))) {
     showToast("Хранилище недоступно — сохранено до перезагрузки");
   }
 }
@@ -157,25 +171,26 @@ function updateCharCount() {
 }
 
 function extractTokens(item) {
-  const combined = `${item.text}\n${item.body}\n${item.cta}`;
+  const combined = item.text + "\n" + item.body + "\n" + item.cta;
   const matches = combined.match(/\[[^\]]+\]/g) || [];
   return [...new Set(matches)];
 }
 
 function applyTokens(text, values) {
   let out = text;
-  Object.entries(values).forEach(([token, val]) => {
+  Object.keys(values).forEach((token) => {
+    const val = values[token];
     if (val && val.trim()) out = out.split(token).join(val.trim());
   });
   return out;
 }
 
-function buildAiPrompt(item, tokenValues, kind = "Image", version = "v1") {
+function buildAiPrompt(item, tokenValues, kind, version) {
   const hook = applyTokens(item.text, tokenValues);
   const pack = kind === "Video" ? PROMPT_VERSIONS.video : PROMPT_VERSIONS.image;
   const fn = pack[version] || pack.v1;
-  const extra = item.body ? ` Context: ${applyTokens(item.body, tokenValues)}.` : "";
-  return `${fn(item, hook)}${extra}`.trim();
+  const extra = item.body ? " Context: " + applyTokens(item.body, tokenValues) + "." : "";
+  return (fn(item, hook) + extra).trim();
 }
 
 function createAiLauncher(item, tokenValues) {
@@ -188,18 +203,18 @@ function createAiLauncher(item, tokenValues) {
 
   const kindSel = document.createElement("select");
   kindSel.className = "select-control";
-  kindSel.innerHTML = `<option value="Image">Image</option><option value="Video">Video</option>`;
+  kindSel.innerHTML = '<option value="Image">Image</option><option value="Video">Video</option>';
 
   const verSel = document.createElement("select");
   verSel.className = "select-control";
-  verSel.innerHTML = `<option value="v1">v1 • Slop / Motion</option><option value="v2">v2 • Mockup / Cuts</option>`;
+  verSel.innerHTML = '<option value="v1">v1 • Slop / Motion</option><option value="v2">v2 • Mockup / Cuts</option>';
 
   const targetSel = document.createElement("select");
   targetSel.className = "select-control";
   AI_TARGETS.forEach((t) => {
     const opt = document.createElement("option");
     opt.value = t.url;
-    opt.textContent = `${t.label} (${t.kind})`;
+    opt.textContent = t.label + " (" + t.kind + ")";
     targetSel.appendChild(opt);
   });
 
@@ -218,15 +233,15 @@ function createAiLauncher(item, tokenValues) {
 
   const refreshHint = () => {
     const prompt = buildAiPrompt(item, tokenValues, kindSel.value, verSel.value);
-    hint.textContent = `Войди в свой аккаунт в ИИ • ${prompt}`;
+    hint.textContent = "Войди в свой аккаунт в ИИ • " + prompt;
   };
 
   copyPromptBtn.onclick = async () => {
     const prompt = buildAiPrompt(item, tokenValues, kindSel.value, verSel.value);
     try {
       await copyText(prompt);
-      showToast(`Промпт ${verSel.value} скопирован`);
-    } catch {
+      showToast("Промпт " + verSel.value + " скопирован");
+    } catch (e) {
       showToast("Не удалось скопировать");
     }
   };
@@ -235,11 +250,12 @@ function createAiLauncher(item, tokenValues) {
     const prompt = buildAiPrompt(item, tokenValues, kindSel.value, verSel.value);
     try {
       await copyText(prompt);
-    } catch {}
+    } catch (e) {}
     window.open(targetSel.value, "_blank", "noopener,noreferrer");
   };
 
-  kindSel.onchange = verSel.onchange = refreshHint;
+  kindSel.onchange = refreshHint;
+  verSel.onchange = refreshHint;
   refreshHint();
 
   head.append(kindSel, verSel, targetSel, copyPromptBtn, openBtn);
@@ -250,8 +266,8 @@ function createAiLauncher(item, tokenValues) {
 function updateUI() {
   const count = hooks.length;
   const isFull = count >= FREE_LIMIT;
-  if (counterText) counterText.textContent = `FREE • ${count}/${FREE_LIMIT}`;
-  if (progressFill) progressFill.style.width = `${Math.min(100, (count / FREE_LIMIT) * 100)}%`;
+  if (counterText) counterText.textContent = "FREE • " + count + "/" + FREE_LIMIT;
+  if (progressFill) progressFill.style.width = Math.min(100, (count / FREE_LIMIT) * 100) + "%";
   if (input) input.disabled = isFull;
   if (bodyInput) bodyInput.disabled = isFull;
   if (ctaInput) ctaInput.disabled = isFull;
@@ -306,11 +322,11 @@ function render() {
     badges.className = "badges";
 
     const tagBadge = document.createElement("span");
-    tagBadge.className = `hook-tag tag-${item.tag.toLowerCase()}`;
+    tagBadge.className = "hook-tag tag-" + item.tag.toLowerCase();
     tagBadge.textContent = item.tag;
 
     const statusBadge = document.createElement("span");
-    statusBadge.className = `status-pill status-${item.status.toLowerCase()}`;
+    statusBadge.className = "status-pill status-" + item.status.toLowerCase();
     statusBadge.textContent = item.status;
 
     badges.append(tagBadge, statusBadge);
@@ -379,13 +395,13 @@ function render() {
         const val = editHook.value.trim();
         if (!val) return;
         hooks[idx] = {
-          ...hooks[idx],
           text: val,
           body: editBody.value.trim(),
           cta: editCta.value.trim(),
           note: editNote.value.trim(),
           tag: editTag.value,
           status: editStatus.value,
+          createdAt: hooks[idx].createdAt,
         };
         editingIndex = null;
         save();
@@ -467,4 +483,64 @@ function render() {
         toggleBtn.className = "toggle-btn";
         toggleBtn.textContent = hasScript ? "Show script" : "Read more";
         toggleBtn.onclick = () => {
-          const isCollapsed = p.classList.toggle("
+          const isCollapsed = p.classList.toggle("collapsed");
+          if (scriptBox) scriptBox.hidden = isCollapsed;
+          toggleBtn.textContent = !isCollapsed ? "Collapse" : hasScript ? "Show script" : "Read more";
+        };
+        li.appendChild(toggleBtn);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "hook-actions";
+
+      const copyHookBtn = document.createElement("button");
+      copyHookBtn.type = "button";
+      copyHookBtn.className = "btn-action btn-copy";
+      copyHookBtn.textContent = "Copy Hook";
+      copyHookBtn.onclick = async () => {
+        try {
+          await copyText(applyTokens(item.text, tokenValues));
+          copyHookBtn.classList.add("copied");
+          copyHookBtn.textContent = "Copied";
+          showToast("Хук скопирован");
+          setTimeout(() => {
+            copyHookBtn.classList.remove("copied");
+            copyHookBtn.textContent = "Copy Hook";
+          }, 1200);
+        } catch (e) {
+          showToast("Ошибка копирования");
+        }
+      };
+      actions.appendChild(copyHookBtn);
+
+      if (hasScript) {
+        const copyScriptBtn = document.createElement("button");
+        copyScriptBtn.type = "button";
+        copyScriptBtn.className = "btn-action btn-copy-script";
+        copyScriptBtn.textContent = "Copy Script";
+        copyScriptBtn.onclick = async () => {
+          const full = [
+            "Hook (0–3s): " + applyTokens(item.text, tokenValues),
+            item.body ? "Body (3–22s): " + applyTokens(item.body, tokenValues) : "",
+            item.cta ? "CTA (22–30s): " + applyTokens(item.cta, tokenValues) : "",
+          ].filter(Boolean).join("\n");
+          try {
+            await copyText(full);
+            copyScriptBtn.classList.add("copied");
+            copyScriptBtn.textContent = "Copied";
+            showToast("Сценарий скопирован");
+            setTimeout(() => {
+              copyScriptBtn.classList.remove("copied");
+              copyScriptBtn.textContent = "Copy Script";
+            }, 1200);
+          } catch (e) {
+            showToast("Ошибка копирования");
+          }
+        };
+        actions.appendChild(copyScriptBtn);
+      }
+
+      const aiBtn = document.createElement("button");
+      aiBtn.type = "button";
+      aiBtn.className = "btn-action";
+      ai
