@@ -79,7 +79,12 @@ let activeStatus = "All";
 let searchQuery = "";
 let sortBy = "newest";
 let editingIndex = null;
-let isCompact = localStorage.getItem(COMPACT_KEY) === "1";
+let isCompact = false;
+let memoryHooks = [];
+
+try {
+  isCompact = localStorage.getItem(COMPACT_KEY) === "1";
+} catch {}
 
 function normalizeItem(item, fallbackTs = Date.now()) {
   if (typeof item === "string") {
@@ -102,27 +107,30 @@ function loadHooks() {
   try {
     const raw = localStorage.getItem(KEY);
     const parsed = JSON.parse(raw || "[]");
-    return Array.isArray(parsed)
-      ? parsed.map((item, i) => normalizeItem(item, Date.now() - i * 1000)).filter((h) => h.text)
-      : [];
-  } catch {
-    return [];
-  }
+    if (Array.isArray(parsed)) {
+      return parsed.map((item, i) => normalizeItem(item, Date.now() - i * 1000)).filter((h) => h.text);
+    }
+  } catch {}
+  return [];
 }
 
 let hooks = loadHooks();
+memoryHooks = hooks.slice();
 
 function save() {
+  memoryHooks = hooks.slice();
   try {
     localStorage.setItem(KEY, JSON.stringify(hooks));
-  } catch {}
+  } catch {
+    showToast("Хранилище недоступно — сохранено до перезагрузки");
+  }
 }
 
 function showToast(msg) {
   if (!toastEl) return;
   toastEl.textContent = msg;
   toastEl.classList.add("show");
-  setTimeout(() => toastEl.classList.remove("show"), 1600);
+  setTimeout(() => toastEl.classList.remove("show"), 1800);
 }
 
 async function copyText(text) {
@@ -618,7 +626,7 @@ if (sortSelect) sortSelect.addEventListener("change", () => { sortBy = sortSelec
 if (compactBtn) {
   compactBtn.addEventListener("click", () => {
     isCompact = !isCompact;
-    localStorage.setItem(COMPACT_KEY, isCompact ? "1" : "0");
+    try { localStorage.setItem(COMPACT_KEY, isCompact ? "1" : "0"); } catch {}
     render();
   });
 }
