@@ -25,11 +25,21 @@ function render() {
     const li = document.createElement("li");
     li.style.display = "flex";
     li.style.justifyContent = "space-between";
-    li.style.gap = "8px";
+    li.style.alignItems = "center";
+    li.style.gap = "12px";
     li.style.marginTop = "10px";
 
     const span = document.createElement("span");
     span.textContent = text;
+    span.style.flex = "1";
+    span.style.minWidth = "0";
+    span.style.overflowWrap = "anywhere";
+    span.style.wordBreak = "break-word";
+
+    const actions = document.createElement("div");
+    actions.style.display = "flex";
+    actions.style.gap = "6px";
+    actions.style.flexShrink = "0";
 
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
@@ -45,7 +55,8 @@ function render() {
       render();
     };
 
-    li.append(span, copyBtn, delBtn);
+    actions.append(copyBtn, delBtn);
+    li.append(span, actions);
     list.append(li);
   });
 
