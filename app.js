@@ -37,7 +37,7 @@ const FREE_LIMIT = 5;
 
 const TEMPLATES = {
   patch30: {
-    hook: "This tiny update just broke the meta — and nobody read the notes.",
+    hook: "This tiny update just broke the meta - and nobody read the notes.",
     body: "Devs nerfed [weapon/feature] damage and slowed its cooldown. If you rely on cheap trades, adapt now.",
     cta: "Agree or cope? Comment below.",
   },
@@ -63,24 +63,9 @@ let sortBy = "newest";
 let editingIndex = null;
 let isCompact = false;
 
-function readStorage(key) {
-  try {
-    return window.localStorage.getItem(key);
-  } catch (e) {
-    return null;
-  }
-}
-
-function writeStorage(key, val) {
-  try {
-    window.localStorage.setItem(key, val);
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-
-isCompact = readStorage(COMPACT_KEY) === "1";
+try {
+  isCompact = window.localStorage.getItem(COMPACT_KEY) === "1";
+} catch (e) {}
 
 function normalizeItem(item, fallbackTs) {
   const ts = fallbackTs || Date.now();
@@ -102,7 +87,7 @@ function normalizeItem(item, fallbackTs) {
 
 function loadHooks() {
   try {
-    const raw = readStorage(KEY);
+    const raw = window.localStorage.getItem(KEY);
     const parsed = JSON.parse(raw || "[]");
     if (Array.isArray(parsed)) {
       return parsed.map((item, i) => normalizeItem(item, Date.now() - i * 1000)).filter((h) => h.text);
@@ -114,8 +99,10 @@ function loadHooks() {
 let hooks = loadHooks();
 
 function save() {
-  if (!writeStorage(KEY, JSON.stringify(hooks))) {
-    showToast("Хранилище недоступно — сохранено до перезагрузки");
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(hooks));
+  } catch (e) {
+    showToast("Хранилище недоступно");
   }
 }
 
@@ -138,10 +125,8 @@ async function copyText(text) {
   helper.style.opacity = "0";
   document.body.appendChild(helper);
   helper.select();
-  helper.setSelectionRange(0, text.length);
-  const ok = document.execCommand("copy");
+  document.execCommand("copy");
   document.body.removeChild(helper);
-  if (!ok) throw new Error("Copy failed");
 }
 
 function updateCharCount() {
@@ -241,22 +226,16 @@ function render() {
     if (editingIndex === idx) {
       const editHook = document.createElement("textarea");
       editHook.value = item.text;
-
       const editBody = document.createElement("textarea");
       editBody.value = item.body;
-      editBody.placeholder = "Body (3–22s)...";
-
       const editCta = document.createElement("input");
       editCta.type = "text";
       editCta.className = "note-input";
       editCta.value = item.cta;
-      editCta.placeholder = "CTA (22–30s)...";
-
       const editNote = document.createElement("input");
       editNote.type = "text";
       editNote.className = "note-input";
       editNote.value = item.note;
-      editNote.placeholder = "Заметка...";
 
       const editMetaRow = document.createElement("div");
       editMetaRow.className = "picker-group";
@@ -395,18 +374,8 @@ function render() {
       copyHookBtn.className = "btn-action btn-copy";
       copyHookBtn.textContent = "Copy Hook";
       copyHookBtn.onclick = async () => {
-        try {
-          await copyText(applyTokens(item.text, tokenValues));
-          copyHookBtn.classList.add("copied");
-          copyHookBtn.textContent = "Copied";
-          showToast("Хук скопирован");
-          setTimeout(() => {
-            copyHookBtn.classList.remove("copied");
-            copyHookBtn.textContent = "Copy Hook";
-          }, 1200);
-        } catch (e) {
-          showToast("Ошибка копирования");
-        }
+        await copyText(applyTokens(item.text, tokenValues));
+        showToast("Хук скопирован");
       };
       actions.appendChild(copyHookBtn);
 
@@ -417,22 +386,12 @@ function render() {
         copyScriptBtn.textContent = "Copy Script";
         copyScriptBtn.onclick = async () => {
           const full = [
-            "Hook (0–3s): " + applyTokens(item.text, tokenValues),
-            item.body ? "Body (3–22s): " + applyTokens(item.body, tokenValues) : "",
-            item.cta ? "CTA (22–30s): " + applyTokens(item.cta, tokenValues) : "",
+            "Hook: " + applyTokens(item.text, tokenValues),
+            item.body ? "Body: " + applyTokens(item.body, tokenValues) : "",
+            item.cta ? "CTA: " + applyTokens(item.cta, tokenValues) : "",
           ].filter(Boolean).join("\n");
-          try {
-            await copyText(full);
-            copyScriptBtn.classList.add("copied");
-            copyScriptBtn.textContent = "Copied";
-            showToast("Сценарий скопирован");
-            setTimeout(() => {
-              copyScriptBtn.classList.remove("copied");
-              copyScriptBtn.textContent = "Copy Script";
-            }, 1200);
-          } catch (e) {
-            showToast("Ошибка копирования");
-          }
+          await copyText(full);
+          showToast("Сценарий скопирован");
         };
         actions.appendChild(copyScriptBtn);
       }
@@ -451,11 +410,7 @@ function render() {
       dupBtn.className = "btn-action";
       dupBtn.textContent = "Duplicate";
       dupBtn.onclick = () => {
-        if (hooks.length >= FREE_LIMIT) {
-          openModal();
-          showToast("Лимит Free 5/5");
-          return;
-        }
+        if (hooks.length >= FREE_LIMIT) return openModal();
         hooks.unshift({
           text: hooks[idx].text,
           body: hooks[idx].body,
@@ -467,7 +422,6 @@ function render() {
         });
         save();
         render();
-        showToast("Дубликат создан");
       };
 
       const delBtn = document.createElement("button");
@@ -479,7 +433,6 @@ function render() {
         editingIndex = null;
         save();
         render();
-        showToast("Удалено");
       };
 
       actions.append(editBtn, dupBtn, delBtn);
@@ -513,7 +466,6 @@ document.querySelectorAll(".template-chip").forEach((btn) => {
     }
     updateCharCount();
     input.focus();
-    showToast("Пресет загружен");
   });
 });
 
@@ -541,17 +493,13 @@ if (sortSelect) sortSelect.addEventListener("change", () => { sortBy = sortSelec
 if (compactBtn) {
   compactBtn.addEventListener("click", () => {
     isCompact = !isCompact;
-    writeStorage(COMPACT_KEY, isCompact ? "1" : "0");
+    try { window.localStorage.setItem(COMPACT_KEY, isCompact ? "1" : "0"); } catch (e) {}
     render();
   });
 }
 
 function submitHook() {
-  if (!input) return;
-  if (hooks.length >= FREE_LIMIT) {
-    openModal();
-    return;
-  }
+  if (!input || hooks.length >= FREE_LIMIT) return openModal();
   const val = input.value.trim();
   if (!val) return;
   hooks.unshift({
@@ -589,12 +537,11 @@ if (seedBtn) {
       cta: tpl.cta,
       tag: "Shorts",
       status: "Tested",
-      note: "30s patch breakdown sample",
+      note: "30s sample",
       createdAt: Date.now(),
     });
     save();
     render();
-    showToast("30s пример загружен");
   });
 }
 
@@ -611,25 +558,15 @@ function downloadFile(content, filename, mime) {
 if (exportTxtBtn) {
   exportTxtBtn.addEventListener("click", () => {
     if (!hooks.length) return showToast("Список пуст");
-    const content = hooks
-      .map((h, i) => [
-        (i + 1) + ". [" + h.tag + " | " + h.status + "]",
-        "Hook: " + h.text,
-        h.body ? "Body: " + h.body : "",
-        h.cta ? "CTA: " + h.cta : "",
-        h.note ? "Note: " + h.note : "",
-      ].filter(Boolean).join("\n"))
-      .join("\n\n");
-    downloadFile(content, "hooks-scripts-backup.txt", "text/plain;charset=utf-8");
-    showToast("TXT скачан");
+    const content = hooks.map((h, i) => (i + 1) + ". " + h.text).join("\n\n");
+    downloadFile(content, "hooks-backup.txt", "text/plain;charset=utf-8");
   });
 }
 
 if (exportJsonBtn) {
   exportJsonBtn.addEventListener("click", () => {
     if (!hooks.length) return showToast("Список пуст");
-    downloadFile(JSON.stringify(hooks, null, 2), "hooks-scripts-backup.json", "application/json;charset=utf-8");
-    showToast("JSON скачан");
+    downloadFile(JSON.stringify(hooks, null, 2), "hooks-backup.json", "application/json;charset=utf-8");
   });
 }
 
@@ -640,30 +577,27 @@ if (importJsonBtn && importFileInput) {
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
-      if (!Array.isArray(parsed)) throw new Error("Invalid format");
+      if (!Array.isArray(parsed)) return;
       const imported = parsed.map((item, i) => normalizeItem(item, Date.now() - i * 1000)).filter((h) => h.text);
       const available = Math.max(0, FREE_LIMIT - hooks.length);
-      if (available === 0) { openModal(); showToast("Лимит Free 5/5"); return; }
+      if (!available) return openModal();
       hooks = imported.slice(0, available).concat(hooks);
       save();
       render();
-      showToast("Импортировано: " + Math.min(imported.length, available));
-    } catch (e) {
-      showToast("Ошибка чтения JSON");
     } finally {
       importFileInput.value = "";
     }
   });
 }
 
-function openModal() { if (!proModal) return; proModal.hidden = false; proModal.style.display = "flex"; }
-function closeModal() { if (!proModal) return; proModal.hidden = true; proModal.style.display = "none"; }
+function openModal() { if (proModal) { proModal.hidden = false; proModal.style.display = "flex"; } }
+function closeModal() { if (proModal) { proModal.hidden = true; proModal.style.display = "none"; } }
 
 if (proModal) closeModal();
 if (proTrigger) proTrigger.addEventListener("click", openModal);
 if (footerProBtn) footerProBtn.addEventListener("click", openModal);
 if (closeModalBtn) closeModalBtn.addEventListener("click", closeModal);
-if (modalOkBtn) modalOkBtn.addEventListener("click", () => { closeModal(); showToast("Записали в планы PRO"); });
+if (modalOkBtn) modalOkBtn.addEventListener("click", closeModal);
 if (proModal) proModal.addEventListener("click", (e) => { if (e.target === proModal) closeModal(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && proModal && !proModal.hidden) closeModal(); });
 
