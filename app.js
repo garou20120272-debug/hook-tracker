@@ -1,6 +1,10 @@
 const form = document.querySelector("#hook-form");
 const input = document.querySelector("#hook-input");
 const charCount = document.querySelector("#char-count");
+const toggleScriptBtn = document.querySelector("#toggle-script-fields");
+const scriptFields = document.querySelector("#script-fields");
+const bodyInput = document.querySelector("#body-input");
+const ctaInput = document.querySelector("#cta-input");
 const noteInput = document.querySelector("#note-input");
 const statusSelect = document.querySelector("#status-select");
 const statusFilter = document.querySelector("#status-filter");
@@ -32,9 +36,21 @@ const COMPACT_KEY = "hooks_compact_v1";
 const FREE_LIMIT = 5;
 
 const TEMPLATES = {
-  patch: "This tiny update just broke the meta — and nobody read the notes.",
-  contrarian: "Stop copying viral formats. Do this in the first 3 seconds instead.",
-  question: "Why did nobody warn you about this mistake before you posted?",
+  patch30: {
+    hook: "This tiny update just broke the meta — and nobody read the notes.",
+    body: "Devs nerfed [weapon/feature] damage and slowed its cooldown. If you rely on cheap trades, adapt now.",
+    cta: "Agree or cope? Comment below.",
+  },
+  contrarian: {
+    hook: "Stop copying viral formats. Do this in the first 3 seconds instead.",
+    body: "Lead with the outcome or failure state before explaining [topic].",
+    cta: "Save this for your next upload.",
+  },
+  question: {
+    hook: "Why did nobody warn you about this mistake before you posted?",
+    body: "Most creators bury [topic] until second 15, after retention already dies.",
+    cta: "Drop your niche below for a 3s rewrite.",
+  },
 };
 
 const STATUS_RANK = { Winner: 0, Tested: 1, Draft: 2 };
@@ -49,12 +65,14 @@ let isCompact = localStorage.getItem(COMPACT_KEY) === "1";
 
 function normalizeItem(item, fallbackTs = Date.now()) {
   if (typeof item === "string") {
-    return { text: item, tag: "TikTok", status: "Draft", note: "", createdAt: fallbackTs };
+    return { text: item, body: "", cta: "", tag: "TikTok", status: "Draft", note: "", createdAt: fallbackTs };
   }
   const tag = ["TikTok", "Shorts", "Reels", "Other"].includes(item?.tag) ? item.tag : "Other";
   const status = ["Draft", "Tested", "Winner"].includes(item?.status) ? item.status : "Draft";
   return {
     text: String(item?.text || ""),
+    body: String(item?.body || ""),
+    cta: String(item?.cta || ""),
     tag,
     status,
     note: String(item?.note || ""),
@@ -90,9 +108,23 @@ function showToast(msg) {
 }
 
 function updateCharCount() {
-  if (charCount && input) {
-    charCount.textContent = String(input.value.length);
-  }
+  if (charCount && input) charCount.textContent = String(input.value.length);
+}
+
+function extractTokens(item) {
+  const combined = `${item.text}\n${item.body}\n${item.cta}`;
+  const matches = combined.match(/\[[^\]]+\]/g) || [];
+  return [...new Set(matches)];
+}
+
+function applyTokens(text, values) {
+  let out = text;
+  Object.entries(values).forEach(([token, val]) => {
+    if (val && val.trim()) {
+      out = out.split(token).join(val.trim());
+    }
+  });
+  return out;
 }
 
 function updateUI() {
@@ -101,6 +133,8 @@ function updateUI() {
   if (counterText) counterText.textContent = `FREE • ${count}/${FREE_LIMIT}`;
   if (progressFill) progressFill.style.width = `${Math.min(100, (count / FREE_LIMIT) * 100)}%`;
   if (input) input.disabled = isFull;
+  if (bodyInput) bodyInput.disabled = isFull;
+  if (ctaInput) ctaInput.disabled = isFull;
   if (noteInput) noteInput.disabled = isFull;
   if (submitBtn) submitBtn.disabled = isFull;
   if (compactBtn) compactBtn.classList.toggle("active", isCompact);
@@ -118,9 +152,10 @@ function getSortedEntries() {
       if (!q) return true;
       return (
         item.text.toLowerCase().includes(q) ||
+        item.body.toLowerCase().includes(q) ||
+        item.cta.toLowerCase().includes(q) ||
         item.tag.toLowerCase().includes(q) ||
-        item.note.toLowerCase().includes(q) ||
-        item.status.toLowerCase().includes(q)
+        item.note.toLowerCase().includes(q)
       );
     });
 
@@ -143,6 +178,10 @@ function render() {
     const li = document.createElement("li");
     li.className = "hook-card";
 
+    const hasScript = Boolean(item.body || item.cta);
+    const tokens = extractTokens(item);
+    const tokenValues = {};
+
     const badges = document.createElement("div");
     badges.className = "badges";
 
@@ -155,17 +194,33 @@ function render() {
     statusBadge.textContent = item.status;
 
     badges.append(tagBadge, statusBadge);
+    if (hasScript) {
+      const scriptPill = document.createElement("span");
+      scriptPill.className = "script-pill";
+      scriptPill.textContent = "30s Script";
+      badges.appendChild(scriptPill);
+    }
     li.appendChild(badges);
 
     if (editingIndex === idx) {
-      const editArea = document.createElement("textarea");
-      editArea.value = item.text;
+      const editHook = document.createElement("textarea");
+      editHook.value = item.text;
+
+      const editBody = document.createElement("textarea");
+      editBody.value = item.body;
+      editBody.placeholder = "Body (3–22s)...";
+
+      const editCta = document.createElement("input");
+      editCta.type = "text";
+      editCta.className = "note-input";
+      editCta.value = item.cta;
+      editCta.placeholder = "CTA (22–30s)...";
 
       const editNote = document.createElement("input");
       editNote.type = "text";
       editNote.className = "note-input";
       editNote.value = item.note;
-      editNote.placeholder = "Заметка к тесту...";
+      editNote.placeholder = "Заметка...";
 
       const editMetaRow = document.createElement("div");
       editMetaRow.className = "picker-group";
@@ -191,7 +246,7 @@ function render() {
       });
 
       editMetaRow.append(editTag, editStatus);
-      li.append(editArea, editNote, editMetaRow);
+      li.append(editHook, editBody, editCta, editNote, editMetaRow);
 
       const editActions = document.createElement("div");
       editActions.className = "hook-actions";
@@ -201,11 +256,13 @@ function render() {
       saveBtn.className = "btn-action btn-copy";
       saveBtn.textContent = "Save";
       saveBtn.onclick = () => {
-        const val = editArea.value.trim();
+        const val = editHook.value.trim();
         if (!val) return;
         hooks[idx] = {
           ...hooks[idx],
           text: val,
+          body: editBody.value.trim(),
+          cta: editCta.value.trim(),
           note: editNote.value.trim(),
           tag: editTag.value,
           status: editStatus.value,
@@ -233,6 +290,47 @@ function render() {
       p.textContent = item.text;
       li.appendChild(p);
 
+      let scriptBox = null;
+      if (hasScript && !isCompact) {
+        scriptBox = document.createElement("div");
+        scriptBox.className = "script-blocks";
+        scriptBox.hidden = true;
+        if (item.body) {
+          const b = document.createElement("div");
+          b.innerHTML = `<strong>Body:</strong> `;
+          b.append(item.body);
+          scriptBox.appendChild(b);
+        }
+        if (item.cta) {
+          const c = document.createElement("div");
+          c.innerHTML = `<strong>CTA:</strong> `;
+          c.append(item.cta);
+          scriptBox.appendChild(c);
+        }
+        li.appendChild(scriptBox);
+      }
+
+      if (tokens.length && !isCompact) {
+        const tokensBar = document.createElement("div");
+        tokensBar.className = "tokens-bar";
+        tokens.forEach((tok) => {
+          const wrap = document.createElement("label");
+          wrap.className = "token-field";
+          const span = document.createElement("span");
+          span.textContent = tok;
+          const field = document.createElement("input");
+          field.type = "text";
+          field.className = "token-input";
+          field.placeholder = "подставить...";
+          field.addEventListener("input", () => {
+            tokenValues[tok] = field.value;
+          });
+          wrap.append(span, field);
+          tokensBar.appendChild(wrap);
+        });
+        li.appendChild(tokensBar);
+      }
+
       if (item.note && !isCompact) {
         const noteEl = document.createElement("div");
         noteEl.className = "hook-note";
@@ -240,14 +338,16 @@ function render() {
         li.appendChild(noteEl);
       }
 
-      if (item.text.length > 95 || item.text.includes("\n")) {
+      if (item.text.length > 95 || item.text.includes("\n") || hasScript) {
         const toggleBtn = document.createElement("button");
         toggleBtn.type = "button";
         toggleBtn.className = "toggle-btn";
-        toggleBtn.textContent = "Read more";
+        toggleBtn.textContent = hasScript ? "Show script" : "Read more";
         toggleBtn.onclick = () => {
           const isCollapsed = p.classList.toggle("collapsed");
-          toggleBtn.textContent = isCollapsed ? "Read more" : "Collapse";
+          if (scriptBox) scriptBox.hidden = !isCollapsed ? false : !scriptBox.hidden;
+          const open = !isCollapsed || (scriptBox && !scriptBox.hidden);
+          toggleBtn.textContent = open ? "Collapse" : hasScript ? "Show script" : "Read more";
         };
         li.appendChild(toggleBtn);
       }
@@ -255,28 +355,59 @@ function render() {
       const actions = document.createElement("div");
       actions.className = "hook-actions";
 
-      const copyBtn = document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = "btn-action btn-copy";
-      copyBtn.textContent = "Copy";
-      copyBtn.onclick = async () => {
+      const copyHookBtn = document.createElement("button");
+      copyHookBtn.type = "button";
+      copyHookBtn.className = "btn-action btn-copy";
+      copyHookBtn.textContent = "Copy Hook";
+      copyHookBtn.onclick = async () => {
         try {
-          await navigator.clipboard.writeText(item.text);
-          copyBtn.classList.add("copied");
-          copyBtn.textContent = "Copied";
-          showToast("Скопировано");
+          await navigator.clipboard.writeText(applyTokens(item.text, tokenValues));
+          copyHookBtn.classList.add("copied");
+          copyHookBtn.textContent = "Copied";
+          showToast("Хук скопирован");
           setTimeout(() => {
-            copyBtn.classList.remove("copied");
-            copyBtn.textContent = "Copy";
+            copyHookBtn.classList.remove("copied");
+            copyHookBtn.textContent = "Copy Hook";
           }, 1200);
         } catch {
           showToast("Ошибка копирования");
         }
       };
 
+      actions.appendChild(copyHookBtn);
+
+      if (hasScript) {
+        const copyScriptBtn = document.createElement("button");
+        copyScriptBtn.type = "button";
+        copyScriptBtn.className = "btn-action btn-copy-script";
+        copyScriptBtn.textContent = "Copy Script";
+        copyScriptBtn.onclick = async () => {
+          const full = [
+            `Hook (0–3s): ${applyTokens(item.text, tokenValues)}`,
+            item.body ? `Body (3–22s): ${applyTokens(item.body, tokenValues)}` : "",
+            item.cta ? `CTA (22–30s): ${applyTokens(item.cta, tokenValues)}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n");
+          try {
+            await navigator.clipboard.writeText(full);
+            copyScriptBtn.classList.add("copied");
+            copyScriptBtn.textContent = "Copied";
+            showToast("Сценарий скопирован");
+            setTimeout(() => {
+              copyScriptBtn.classList.remove("copied");
+              copyScriptBtn.textContent = "Copy Script";
+            }, 1200);
+          } catch {
+            showToast("Ошибка копирования");
+          }
+        };
+        actions.appendChild(copyScriptBtn);
+      }
+
       const editBtn = document.createElement("button");
       editBtn.type = "button";
-      editBtn.className = "btn-action btn-edit";
+      editBtn.className = "btn-action";
       editBtn.textContent = "Edit";
       editBtn.onclick = () => {
         editingIndex = idx;
@@ -285,7 +416,7 @@ function render() {
 
       const dupBtn = document.createElement("button");
       dupBtn.type = "button";
-      dupBtn.className = "btn-action btn-dup";
+      dupBtn.className = "btn-action";
       dupBtn.textContent = "Duplicate";
       dupBtn.onclick = () => {
         if (hooks.length >= FREE_LIMIT) {
@@ -311,7 +442,7 @@ function render() {
         showToast("Удалено");
       };
 
-      actions.append(copyBtn, editBtn, dupBtn, delBtn);
+      actions.append(editBtn, dupBtn, delBtn);
       li.appendChild(actions);
     }
 
@@ -321,16 +452,28 @@ function render() {
   updateUI();
 }
 
+if (toggleScriptBtn && scriptFields) {
+  toggleScriptBtn.addEventListener("click", () => {
+    scriptFields.hidden = !scriptFields.hidden;
+    toggleScriptBtn.classList.toggle("active", !scriptFields.hidden);
+  });
+}
+
 document.querySelectorAll(".template-chip").forEach((btn) => {
   btn.addEventListener("click", () => {
     if (!input || input.disabled) return;
     const tpl = TEMPLATES[btn.dataset.template];
-    if (tpl) {
-      input.value = tpl;
-      updateCharCount();
-      input.focus();
-      showToast("Пресет подставлен");
+    if (!tpl) return;
+    input.value = tpl.hook;
+    if (bodyInput) bodyInput.value = tpl.body || "";
+    if (ctaInput) ctaInput.value = tpl.cta || "";
+    if (scriptFields && (tpl.body || tpl.cta)) {
+      scriptFields.hidden = false;
+      toggleScriptBtn?.classList.add("active");
     }
+    updateCharCount();
+    input.focus();
+    showToast("Пресет загружен");
   });
 });
 
@@ -352,24 +495,9 @@ document.querySelectorAll("#filter-bar .filter-chip").forEach((btn) => {
 });
 
 if (input) input.addEventListener("input", updateCharCount);
-if (statusFilter) {
-  statusFilter.addEventListener("change", () => {
-    activeStatus = statusFilter.value;
-    render();
-  });
-}
-if (searchInput) {
-  searchInput.addEventListener("input", () => {
-    searchQuery = searchInput.value;
-    render();
-  });
-}
-if (sortSelect) {
-  sortSelect.addEventListener("change", () => {
-    sortBy = sortSelect.value;
-    render();
-  });
-}
+if (statusFilter) statusFilter.addEventListener("change", () => { activeStatus = statusFilter.value; render(); });
+if (searchInput) searchInput.addEventListener("input", () => { searchQuery = searchInput.value; render(); });
+if (sortSelect) sortSelect.addEventListener("change", () => { sortBy = sortSelect.value; render(); });
 if (compactBtn) {
   compactBtn.addEventListener("click", () => {
     isCompact = !isCompact;
@@ -388,6 +516,8 @@ function submitHook() {
   if (!val) return;
   hooks.unshift({
     text: val,
+    body: bodyInput ? bodyInput.value.trim() : "",
+    cta: ctaInput ? ctaInput.value.trim() : "",
     tag: selectedTag,
     status: statusSelect ? statusSelect.value : "Draft",
     note: noteInput ? noteInput.value.trim() : "",
@@ -396,36 +526,35 @@ function submitHook() {
   save();
   render();
   input.value = "";
+  if (bodyInput) bodyInput.value = "";
+  if (ctaInput) ctaInput.value = "";
   if (noteInput) noteInput.value = "";
   updateCharCount();
-  showToast("Хук сохранён");
+  showToast("Сохранено");
 }
 
 if (form && input) {
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    submitHook();
-  });
+  form.addEventListener("submit", (e) => { e.preventDefault(); submitHook(); });
   input.addEventListener("keydown", (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-      e.preventDefault();
-      submitHook();
-    }
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); submitHook(); }
   });
 }
 
 if (seedBtn) {
   seedBtn.addEventListener("click", () => {
+    const tpl = TEMPLATES.patch30;
     hooks.unshift({
-      text: TEMPLATES.patch,
-      tag: "TikTok",
+      text: tpl.hook,
+      body: tpl.body,
+      cta: tpl.cta,
+      tag: "Shorts",
       status: "Tested",
-      note: "Patch breakdown sample",
+      note: "30s patch breakdown sample",
       createdAt: Date.now(),
     });
     save();
     render();
-    showToast("Пример загружен");
+    showToast("30s пример загружен");
   });
 }
 
@@ -443,9 +572,15 @@ if (exportTxtBtn) {
   exportTxtBtn.addEventListener("click", () => {
     if (!hooks.length) return showToast("Список пуст");
     const content = hooks
-      .map((h, i) => `${i + 1}. [${h.tag} | ${h.status}]\n${h.text}${h.note ? `\nNote: ${h.note}` : ""}`)
+      .map((h, i) => [
+        `${i + 1}. [${h.tag} | ${h.status}]`,
+        `Hook: ${h.text}`,
+        h.body ? `Body: ${h.body}` : "",
+        h.cta ? `CTA: ${h.cta}` : "",
+        h.note ? `Note: ${h.note}` : "",
+      ].filter(Boolean).join("\n"))
       .join("\n\n");
-    downloadFile(content, "hooks-backup.txt", "text/plain;charset=utf-8");
+    downloadFile(content, "hooks-scripts-backup.txt", "text/plain;charset=utf-8");
     showToast("TXT скачан");
   });
 }
@@ -453,7 +588,7 @@ if (exportTxtBtn) {
 if (exportJsonBtn) {
   exportJsonBtn.addEventListener("click", () => {
     if (!hooks.length) return showToast("Список пуст");
-    downloadFile(JSON.stringify(hooks, null, 2), "hooks-backup.json", "application/json;charset=utf-8");
+    downloadFile(JSON.stringify(hooks, null, 2), "hooks-scripts-backup.json", "application/json;charset=utf-8");
     showToast("JSON скачан");
   });
 }
@@ -468,11 +603,7 @@ if (importJsonBtn && importFileInput) {
       if (!Array.isArray(parsed)) throw new Error("Invalid format");
       const imported = parsed.map((item, i) => normalizeItem(item, Date.now() - i * 1000)).filter((h) => h.text);
       const available = Math.max(0, FREE_LIMIT - hooks.length);
-      if (available === 0) {
-        openModal();
-        showToast("Лимит Free 5/5");
-        return;
-      }
+      if (available === 0) { openModal(); showToast("Лимит Free 5/5"); return; }
       hooks = [...imported.slice(0, available), ...hooks];
       save();
       render();
@@ -485,36 +616,16 @@ if (importJsonBtn && importFileInput) {
   });
 }
 
-function openModal() {
-  if (!proModal) return;
-  proModal.hidden = false;
-  proModal.style.display = "flex";
-}
-
-function closeModal() {
-  if (!proModal) return;
-  proModal.hidden = true;
-  proModal.style.display = "none";
-}
+function openModal() { if (!proModal) return; proModal.hidden = false; proModal.style.display = "flex"; }
+function closeModal() { if (!proModal) return; proModal.hidden = true; proModal.style.display = "none"; }
 
 if (proModal) closeModal();
 if (proTrigger) proTrigger.addEventListener("click", openModal);
 if (footerProBtn) footerProBtn.addEventListener("click", openModal);
 if (closeModalBtn) closeModalBtn.addEventListener("click", closeModal);
-if (modalOkBtn) {
-  modalOkBtn.addEventListener("click", () => {
-    closeModal();
-    showToast("Записали в планы PRO");
-  });
-}
-if (proModal) {
-  proModal.addEventListener("click", (e) => {
-    if (e.target === proModal) closeModal();
-  });
-}
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && proModal && !proModal.hidden) closeModal();
-});
+if (modalOkBtn) modalOkBtn.addEventListener("click", () => { closeModal(); showToast("Записали в планы PRO"); });
+if (proModal) proModal.addEventListener("click", (e) => { if (e.target === proModal) closeModal(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && proModal && !proModal.hidden) closeModal(); });
 
 updateCharCount();
 render();
