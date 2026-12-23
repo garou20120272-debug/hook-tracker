@@ -263,20 +263,39 @@ if (exportBtn) {
 }
 
 function openModal() {
-  if (proModal) proModal.hidden = false;
+  if (!proModal) return;
+  proModal.hidden = false;
+  proModal.style.display = "flex";
 }
+
 function closeModal() {
-  if (proModal) proModal.hidden = true;
+  if (!proModal) return;
+  proModal.hidden = true;
+  proModal.style.display = "none";
 }
+
+if (proModal) closeModal();
 
 if (proTrigger) proTrigger.addEventListener("click", openModal);
 if (footerProBtn) footerProBtn.addEventListener("click", openModal);
 if (closeModalBtn) closeModalBtn.addEventListener("click", closeModal);
-if (modalOkBtn) modalOkBtn.addEventListener("click", closeModal);
+if (modalOkBtn) {
+  modalOkBtn.addEventListener("click", () => {
+    closeModal();
+    showToast("Записали в планы Pro");
+  });
+}
+
 if (proModal) {
   proModal.addEventListener("click", (e) => {
     if (e.target === proModal) closeModal();
   });
 }
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && proModal && !proModal.hidden) {
+    closeModal();
+  }
+});
 
 render();
