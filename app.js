@@ -2,15 +2,41 @@ const form = document.querySelector("#hook-form");
 const input = document.querySelector("#hook-input");
 const list = document.querySelector("#hook-list");
 const counterText = document.querySelector("#counter-text");
+const progressFill = document.querySelector("#progress-fill");
+const submitBtn = document.querySelector("#submit-btn");
+const emptyState = document.querySelector("#empty-state");
+const seedBtn = document.querySelector("#seed-btn");
+const exportBtn = document.querySelector("#export-btn");
+const toastEl = document.querySelector("#toast");
+
+const proModal = document.querySelector("#pro-modal");
+const proTrigger = document.querySelector("#pro-trigger");
+const footerProBtn = document.querySelector("#footer-pro-btn");
+const closeModalBtn = document.querySelector("#close-modal");
+const modalOkBtn = document.querySelector("#modal-ok");
 
 const KEY = "hooks_v1";
 const FREE_LIMIT = 5;
+
+let selectedTag = "TikTok";
+let activeFilter = "All";
+let editingIndex = null;
+
+function normalizeItem(item) {
+  if (typeof item === "string") {
+    return { text: item, tag: "TikTok" };
+  }
+  return {
+    text: String(item?.text || ""),
+    tag: String(item?.tag || "TikTok"),
+  };
+}
 
 function loadHooks() {
   try {
     const raw = localStorage.getItem(KEY);
     const parsed = JSON.parse(raw || "[]");
-    return Array.isArray(parsed) ? parsed.map(String) : [];
+    return Array.isArray(parsed) ? parsed.map(normalizeItem).filter((h) => h.text) : [];
   } catch {
     return [];
   }
@@ -24,13 +50,23 @@ function save() {
   } catch {}
 }
 
+function showToast(msg) {
+  if (!toastEl) return;
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  setTimeout(() => toastEl.classList.remove("show"), 1600);
+}
+
 function updateUI() {
-  const isFull = hooks.length >= FREE_LIMIT;
+  const count = hooks.length;
+  const isFull = count >= FREE_LIMIT;
   if (counterText) {
-    counterText.textContent = `FREE • ${hooks.length}/${FREE_LIMIT}`;
+    counterText.textContent = `FREE • ${count}/${FREE_LIMIT}`;
+  }
+  if (progressFill) {
+    progressFill.style.width = `${Math.min(100, (count / FREE_LIMIT) * 100)}%`;
   }
   if (input) input.disabled = isFull;
-  const submitBtn = form ? form.querySelector(".btn-add") : null;
   if (submitBtn) submitBtn.disabled = isFull;
 }
 
@@ -38,104 +74,208 @@ function render() {
   if (!list) return;
   list.innerHTML = "";
 
-  hooks.forEach((text, i) => {
+  const visible = hooks
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => activeFilter === "All" || item.tag === activeFilter);
+
+  if (emptyState) {
+    emptyState.hidden = hooks.length > 0;
+  }
+
+  visible.forEach(({ item, idx }) => {
     const li = document.createElement("li");
     li.className = "hook-card";
 
-    const contentRow = document.createElement("div");
-    contentRow.className = "hook-content-row";
+    const meta = document.createElement("div");
+    meta.className = "card-meta";
+    const tagBadge = document.createElement("span");
+    tagBadge.className = "hook-tag";
+    tagBadge.textContent = item.tag;
+    meta.appendChild(tagBadge);
+    li.appendChild(meta);
 
-    const textWrapper = document.createElement("div");
-    textWrapper.className = "hook-text-wrapper";
+    if (editingIndex === idx) {
+      const editArea = document.createElement("textarea");
+      editArea.value = item.text;
+      li.appendChild(editArea);
 
-    const span = document.createElement("span");
-    span.className = "hook-text collapsed";
-    span.textContent = text;
+      const editActions = document.createElement("div");
+      editActions.className = "hook-actions";
 
-    textWrapper.appendChild(span);
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "btn-action btn-copy";
+      saveBtn.textContent = "Сохранить";
+      saveBtn.onclick = () => {
+        const val = editArea.value.trim();
+        if (!val) return;
+        hooks[idx].text = val;
+        editingIndex = null;
+        save();
+        render();
+        showToast("Сохранено");
+      };
 
-    // Добавляем кнопку "Развернуть", только если текст реально длинный (>100 символов)
-    if (text.length > 100) {
-      const toggleBtn = document.createElement("button");
-      toggleBtn.type = "button";
-      toggleBtn.className = "toggle-btn";
-      toggleBtn.textContent = "Читать полностью";
-      toggleBtn.onclick = () => {
-        if (span.classList.contains("collapsed")) {
-          span.classList.remove("collapsed");
-          toggleBtn.textContent = "Свернуть";
-        } else {
-          span.classList.add("collapsed");
-          toggleBtn.textContent = "Читать полностью";
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "btn-action";
+      cancelBtn.textContent = "Отмена";
+      cancelBtn.onclick = () => {
+        editingIndex = null;
+        render();
+      };
+
+      editActions.append(saveBtn, cancelBtn);
+      li.appendChild(editActions);
+    } else {
+      const p = document.createElement("p");
+      p.className = "hook-text collapsed";
+      p.textContent = item.text;
+      li.appendChild(p);
+
+      if (item.text.length > 100 || item.text.includes("\n")) {
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.className = "toggle-btn";
+        toggleBtn.textContent = "Читать полностью";
+        toggleBtn.onclick = () => {
+          const isCollapsed = p.classList.toggle("collapsed");
+          toggleBtn.textContent = isCollapsed ? "Читать полностью" : "Свернуть";
+        };
+        li.appendChild(toggleBtn);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "hook-actions";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "btn-action btn-copy";
+      copyBtn.textContent = "Копировать";
+      copyBtn.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(item.text);
+          copyBtn.classList.add("copied");
+          copyBtn.textContent = "Готово";
+          showToast("Скопировано в буфер");
+          setTimeout(() => {
+            copyBtn.classList.remove("copied");
+            copyBtn.textContent = "Копировать";
+          }, 1200);
+        } catch {
+          showToast("Не удалось скопировать");
         }
       };
-      textWrapper.appendChild(toggleBtn);
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn-action btn-edit";
+      editBtn.textContent = "Править";
+      editBtn.onclick = () => {
+        editingIndex = idx;
+        render();
+      };
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-action btn-delete";
+      delBtn.textContent = "Удалить";
+      delBtn.onclick = () => {
+        hooks.splice(idx, 1);
+        editingIndex = null;
+        save();
+        render();
+        showToast("Удалено");
+      };
+
+      actions.append(copyBtn, editBtn, delBtn);
+      li.appendChild(actions);
     }
 
-    const actions = document.createElement("div");
-    actions.className = "hook-actions";
-
-    const copyBtn = document.createElement("button");
-    copyBtn.type = "button";
-    copyBtn.className = "btn-action btn-copy";
-    copyBtn.innerHTML = `
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-      Копировать
-    `;
-    copyBtn.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(text);
-        copyBtn.classList.add("copied");
-        copyBtn.innerHTML = `
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          Скопировано!
-        `;
-        setTimeout(() => {
-          copyBtn.classList.remove("copied");
-          copyBtn.innerHTML = `
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-            Копировать
-          `;
-        }, 1500);
-      } catch {}
-    };
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "btn-action btn-delete";
-    delBtn.innerHTML = `
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-      Удалить
-    `;
-    delBtn.onclick = () => {
-      hooks.splice(i, 1);
-      save();
-      render();
-    };
-
-    actions.append(copyBtn, delBtn);
-    contentRow.append(textWrapper, actions);
-    li.appendChild(contentRow);
     list.appendChild(li);
   });
 
   updateUI();
 }
 
+document.querySelectorAll("#tag-picker .tag-chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#tag-picker .tag-chip").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedTag = btn.dataset.tag;
+  });
+});
+
+document.querySelectorAll("#filter-bar .filter-chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#filter-bar .filter-chip").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeFilter = btn.dataset.filter;
+    render();
+  });
+});
+
 if (form && input) {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (hooks.length >= FREE_LIMIT) return;
-
+    if (hooks.length >= FREE_LIMIT) {
+      openModal();
+      return;
+    }
     const val = input.value.trim();
     if (!val) return;
-
-    hooks.unshift(val);
+    hooks.unshift({ text: val, tag: selectedTag });
     save();
     render();
-
     input.value = "";
-    input.focus();
+    showToast("Хук добавлен");
+  });
+}
+
+if (seedBtn) {
+  seedBtn.addEventListener("click", () => {
+    hooks.unshift({
+      text: "This tiny update just broke the meta — and nobody read the notes.",
+      tag: "Shorts",
+    });
+    save();
+    render();
+    showToast("Пример добавлен");
+  });
+}
+
+if (exportBtn) {
+  exportBtn.addEventListener("click", () => {
+    if (!hooks.length) {
+      showToast("Список пуст");
+      return;
+    }
+    const content = hooks.map((h, i) => `${i + 1}. [${h.tag}]\n${h.text}`).join("\n\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "hooks-backup.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Файл скачан");
+  });
+}
+
+function openModal() {
+  if (proModal) proModal.hidden = false;
+}
+function closeModal() {
+  if (proModal) proModal.hidden = true;
+}
+
+if (proTrigger) proTrigger.addEventListener("click", openModal);
+if (footerProBtn) footerProBtn.addEventListener("click", openModal);
+if (closeModalBtn) closeModalBtn.addEventListener("click", closeModal);
+if (modalOkBtn) modalOkBtn.addEventListener("click", closeModal);
+if (proModal) {
+  proModal.addEventListener("click", (e) => {
+    if (e.target === proModal) closeModal();
   });
 }
 
