@@ -76,4 +76,36 @@ form.addEventListener("submit", (e) => {
   input.value = "";
 });
 
-render();
+render(); 
+#hook-list {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+}
+
+#hook-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-top: 10px;
+  border-radius: 10px;
+  background: #161b22;
+  overflow: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+#hook-list li > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+#hook-list li > div {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
