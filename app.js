@@ -34,7 +34,7 @@
 
   var KEY = "hooks_v1";
   var COMPACT_KEY = "hooks_compact_v1";
-  var FREE_LIMIT = 5;
+  var FREE_LIMIT = 100;
 
   var TEMPLATES = {
     patch30: {
@@ -132,16 +132,6 @@
     }, 1500);
   }
 
-  function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(text).catch(function () {
-        fallbackCopy(text);
-      });
-    }
-    fallbackCopy(text);
-    return Promise.resolve();
-  }
-
   function fallbackCopy(text) {
     var helper = document.createElement("textarea");
     helper.value = text;
@@ -154,6 +144,16 @@
       document.execCommand("copy");
     } catch (e) {}
     document.body.removeChild(helper);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(function () {
+        fallbackCopy(text);
+      });
+    }
+    fallbackCopy(text);
+    return Promise.resolve();
   }
 
   function updateCharCount() {
@@ -188,7 +188,7 @@
   function updateUI() {
     var count = hooks.length;
     var isFull = count >= FREE_LIMIT;
-    if (counterText) counterText.textContent = "FREE • " + count + "/" + FREE_LIMIT;
+    if (counterText) counterText.textContent = "VAULT • " + count + "/" + FREE_LIMIT;
     if (progressFill) progressFill.style.width = Math.min(100, (count / FREE_LIMIT) * 100) + "%";
     if (input) input.disabled = isFull;
     if (bodyInput) bodyInput.disabled = isFull;
@@ -196,7 +196,7 @@
     if (noteInput) noteInput.disabled = isFull;
     if (submitBtn) submitBtn.disabled = isFull;
     if (compactBtn) compactBtn.classList.toggle("active", isCompact);
-    document.body.classList.toggle("compact-mode", isCompact);
+    if (document.body) document.body.classList.toggle("compact-mode", isCompact);
   }
 
   function getSortedEntries() {
